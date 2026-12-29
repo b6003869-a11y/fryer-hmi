@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14181a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fryer HMI">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Simulation จอ HMI Fryer TP1200</title>
+<style>
+/* layout: HMI stage on top scaled to width, simulator bench below; steel neutrals, amber accent */
+:root{--bg:#e9ebe8;--card:#fff;--ink:#1d2428;--mut:#5d6870;--line:#cfd4d0;--acc:#a85a00;--ok:#1f8a3b;--bad:#c62828}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#14181a;--card:#1c2225;--ink:#e6e9e7;--mut:#9aa5ab;--line:#333c40;--acc:#f0a441;--ok:#5ac777;--bad:#ff7b72}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#14181a;--card:#1c2225;--ink:#e6e9e7;--mut:#9aa5ab;--line:#333c40;--acc:#f0a441;--ok:#5ac777;--bad:#ff7b72}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.6 "Leelawadee UI","Noto Sans Thai",Tahoma,sans-serif}
+main{max-width:1312px;margin:0 auto;padding:14px 16px 60px}
+h1{font-size:1.25rem;margin:0 0 2px;text-wrap:balance}h2{font-size:1rem;margin:0 0 8px}
+p{margin:.3em 0}.mut{color:var(--mut);font-size:.88rem}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+html,body{overscroll-behavior:none}
+button,.btn,select{touch-action:manipulation}
+#mbtn,#fsbtn,#rot{display:none}
+#rot{position:fixed;inset:0;z-index:200;background:rgba(20,24,26,.96);color:#e6e9e7;align-items:center;justify-content:center;text-align:center;font-size:1.1rem;padding:24px}
+@media (orientation:portrait) and (max-width:700px){#rot.show{display:flex}}
+.mob body{overflow:hidden;background:#000}
+.mob main{max-width:none;padding:0}
+.mob main>h1,.mob main>p.mut{display:none}
+.mob #wrap{position:fixed;inset:0;margin:0;border:0;border-radius:0;height:100vh}
+.mob #mbtn,.mob #fsbtn{display:flex;position:fixed;z-index:120;right:calc(8px + env(safe-area-inset-right));width:38px;height:38px;border-radius:50%;border:1px solid #555;background:rgba(30,36,40,.8);color:#fff;font-size:18px;align-items:center;justify-content:center;opacity:.55}
+.mob #mbtn{bottom:8px}.mob #fsbtn{bottom:54px}
+.mob .bench{display:none;position:fixed;z-index:110;top:0;right:0;bottom:0;width:min(420px,70vw);overflow:auto;background:var(--bg);padding:10px;grid-template-columns:1fr;box-shadow:-6px 0 24px rgba(0,0,0,.5)}
+.mob.bo .bench{display:grid}
+</style>
+</head>
+<body>
+<main>
+<h1>Simulation จอ HMI เครื่องทอด (Fryer) TP1200 Comfort</h1>
+<p class="mut">หน้าจอ ปุ่ม และสิทธิ์มาจากไฟล์ Backup ของจอ ตรรกะ PLC แปลจากโครงการ STEP 7 <code>Fryer_1</code> (OB1, OB35 และ FC ที่ถูกเรียก) ส่วนพฤติกรรมทางกายภาพของเครื่องและรายชื่อผู้ใช้เป็นแบบจำลอง</p>
+
+<style>
+#wrap{position:relative;width:100%;margin:10px 0;border:6px solid #2a2f33;border-radius:8px;background:#000;overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0;font-family:Tahoma,"Liberation Sans",Arial,sans-serif;user-select:none;-webkit-user-select:none;overflow:hidden}
+#stage .o{position:absolute;overflow:hidden}
+#stage .tx{display:flex;white-space:pre;line-height:1.12}
+#stage .btn{display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre;line-height:1.12;cursor:pointer;border:2px solid;border-color:#e7e3e7 #6b696b #6b696b #e7e3e7;touch-action:none}
+#stage .btn.dark{background:linear-gradient(#84868c,#5a5963);border:3px solid;border-color:#a5a6ad #424952 #424952 #a5a6ad}
+#stage .btn.dn{border-color:#6b696b #e7e3e7 #e7e3e7 #6b696b;filter:brightness(.9)}
+#stage .btn.dark.dn{border-color:#424952 #a5a6ad #a5a6ad #424952}
+#stage .io{display:flex;align-items:center;justify-content:center;border:1px solid #6b696b;white-space:nowrap}
+#stage .io.inp{cursor:pointer}
+#stage select.io{appearance:auto;text-align:center;padding:0 4px;font-family:inherit}
+#stage .fl{animation:fl 1s steps(1) infinite}@keyframes fl{50%{opacity:0}}
+#stage .ocx{background:#fff;border:1px solid #6b696b;font-size:14px;color:#000;overflow:auto}
+#stage .ocx table{border-collapse:collapse;width:100%}#stage .ocx th{background:#9c9ace;text-align:left;padding:4px 8px;position:sticky;top:0}
+#stage .ocx td{padding:4px 8px;border-bottom:1px solid #e0e0e0;white-space:nowrap}
+#stage .aline{background:#fff;border:1px solid #6b696b;font-size:15px;padding:0 10px;display:flex;align-items:center;gap:18px;color:#000;white-space:nowrap}
+#stage .abar{position:absolute;right:8px;bottom:6px;display:flex;gap:6px}
+#stage .abar button,.dlg button{font:inherit;padding:6px 14px;border:2px solid;border-color:#e7e3e7 #6b696b #6b696b #e7e3e7;background:#d6d3ce;color:#000;cursor:pointer}
+#ov{position:absolute;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:50}
+.dlg{background:#d6d3ce;color:#000;border:2px solid;border-color:#fff #555 #555 #fff;padding:16px 18px;min-width:300px;max-width:90%;font:15px Tahoma,Arial,sans-serif;box-shadow:0 6px 30px rgba(0,0,0,.5)}
+.dlg h3{margin:0 0 10px;font-size:16px}.dlg label{display:block;margin:8px 0 2px}
+.dlg input{font:inherit;width:100%;padding:6px;border:1px solid #555;background:#fff;color:#000}
+.dlg .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}.dlg .err{color:#b00020;min-height:1.3em;margin-top:6px}
+</style>
+<div id="wrap"><div id="stage"></div><div id="ov"></div></div>
+<button id="mbtn" type="button" aria-label="แผงทดสอบ PLC">⚙</button><button id="fsbtn" type="button" aria-label="เต็มจอ">⛶</button>
+<div id="rot"><div>📱↻<br>หมุนมือถือเป็นแนวนอน<br>เพื่อใช้งานเต็มหน้าจอ<br><button type="button" onclick="this.parentNode.parentNode.classList.remove('show')" style="margin-top:14px;padding:6px 14px">ใช้แนวตั้งต่อ</button></div></div>
+
+<style>
+.bench{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+.bench section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+.bench label{display:flex;gap:8px;align-items:center;padding:2px 0;cursor:pointer}
+.bench button,.bench select{font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+.bench button:focus-visible,.bench input:focus-visible,.bench select:focus-visible{outline:2px solid var(--acc)}
+.bench table{border-collapse:collapse;width:100%;font-size:.88rem}.bench td,.bench th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left}
+.bench code{font:500 .85em Consolas,monospace}
+.lamps{display:flex;flex-wrap:wrap;gap:6px}.lamp{font-size:.8rem;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.lamp.on.r{background:#d32f2f;color:#fff;border-color:#d32f2f}.lamp.on.y{background:#f9a825;color:#000;border-color:#f9a825}.lamp.on.g{background:#2e7d32;color:#fff;border-color:#2e7d32}.lamp.on.b{background:#5e35b1;color:#fff;border-color:#5e35b1}
+#who{font-weight:600}
+</style>
+<div class="bench">
+<section><h2>ผู้ใช้ (จำลอง)</h2>
+<p>ผู้ใช้ปัจจุบัน: <span id="who">ยังไม่ได้ Login</span> <button id="logout" type="button">Logoff</button></p>
+<table><thead><tr><th>ชื่อ</th><th>รหัสผ่าน</th><th>สิทธิ์</th></tr></thead><tbody>
+<tr><td><code>operator</code></td><td><code>1234</code></td><td>B: หน้า Fryer, Operate</td></tr>
+<tr><td><code>eng</code></td><td><code>eng</code></td><td>B, C: Manual Valve และช่องค่าตั้ง</td></tr>
+<tr><td><code>admin</code></td><td><code>admin</code></td><td>A, B, C: ทุกอย่าง</td></tr>
+</tbody></table>
+<p class="mut">ผู้ใช้จริงในจออยู่ในไฟล์ที่เข้ารหัส สามชื่อนี้ตั้งขึ้นเพื่อทดลองระบบสิทธิ์</p></section>
+<section><h2>อินพุตของ PLC (สัญญาณจากเครื่อง)</h2>
+<label><input type="checkbox" id="i_estop"> Emergency Stop <code>I0.0</code></label>
+<label><input type="checkbox" id="i_lowoil"> ระดับน้ำมันต่ำ <code>I0.7</code> = 0</label>
+<label><input type="checkbox" id="i_hioil"> ระดับน้ำมันสูง <code>I1.5</code></label>
+<label><input type="checkbox" id="i_ventf"> Steam Vent Fan Fault <code>I1.1</code> = 0</label>
+<label><input type="checkbox" id="i_lvlf"> Auto Oil Level Pump Fault <code>I1.4</code> = 0</label>
+<label><input type="checkbox" id="i_oilf"> Oil Pump Fault <code>I2.5</code> = 0</label>
+<label><input type="checkbox" id="i_fire"> Fire Alarm CO2 <code>I2.0</code></label>
+<label><input type="checkbox" id="i_co2"> CO2 System Trouble <code>I2.1</code></label>
+<label><input type="checkbox" id="i_co2p"> CO2 Pressure <code>I2.2</code></label>
+<label><input type="checkbox" id="i_24v"> 24 Volt Trip <code>I3.7</code> = 0</label>
+<p><button type="button" id="b_rst">Reset <code>I0.1</code></button> <button type="button" id="b_up">Hood Up <code>I2.6</code></button> <button type="button" id="b_dn">Hood Down <code>I2.7</code></button></p>
+<p class="mut">ปุ่มสามปุ่มนี้ต้องกดค้าง ตำแหน่ง Hood: <b id="hoodpos">0%</b> (0% คือลงสุด)</p></section>
+<section><h2>เทอร์โมคัปเปิล</h2>
+<table><thead><tr><th>ช่อง</th><th>สายขาด</th><th>ร้อนเกิน</th></tr></thead><tbody>
+<tr><td>TC Infeed <code>PIW262</code></td><td><input type="checkbox" id="w_in" aria-label="TC Infeed สายขาด"></td><td></td></tr>
+<tr><td>TC Discharge <code>PIW264</code></td><td><input type="checkbox" id="w_dis" aria-label="TC Discharge สายขาด"></td><td></td></tr>
+<tr><td>TC Hot 1 <code>PIW256</code></td><td><input type="checkbox" id="w_hot1" aria-label="TC Hot 1 สายขาด"></td><td><input type="checkbox" id="o_hot1" aria-label="TC Hot 1 ร้อนเกิน"></td></tr>
+<tr><td>TC Hot 2 <code>PIW258</code></td><td><input type="checkbox" id="w_hot2" aria-label="TC Hot 2 สายขาด"></td><td></td></tr>
+<tr><td>TC OT 1 <code>PIW260</code></td><td><input type="checkbox" id="w_ot1" aria-label="TC OT 1 สายขาด"></td><td><input type="checkbox" id="o_ot1" aria-label="TC OT 1 ร้อนเกิน"></td></tr>
+</tbody></table>
+<p>ความเร็วเวลา <select id="spd"><option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option></select></p></section>
+<section><h2>เอาต์พุตของ PLC</h2>
+<p class="lamps"><span id="l_r" class="lamp r">แดง Q0.0</span><span id="l_y" class="lamp y">เหลือง Q0.1</span><span id="l_g" class="lamp g">เขียว Q0.2</span><span id="l_b" class="lamp b">Buzzer Q0.3</span><span id="l_h" class="lamp y">เตือน Hood Q0.7</span></p>
+<p>วาล์ว Infeed / Discharge: <b id="vout">0% / 0%</b></p>
+<p>เอาต์พุตที่ทำงาน: <code id="qlist">ไม่มี</code></p>
+<p class="mut">Q1.0 สายพานหลัก, Q1.1 สายพานตะกอน, Q1.2 Hood ขึ้น, Q1.3 Hood ลง, Q1.4 Filter interlock, Q1.5 Vent Fan, Q1.6 Level Pump FW, Q1.7 Level Pump RW, Q2.0 Oil Pump ชื่อมาจากข้อความ Alarm ของจอ เพราะโครงการ PLC ไม่มี Symbol table</p></section>
+<section><h2>ที่มาของตรรกะ</h2>
+<label><input type="checkbox" id="x_custom" checked> ใช้เงื่อนไขเพิ่มเติมที่ไม่มีใน PLC จริง</label>
+<p class="mut">เงื่อนไขเพิ่มเติมมี 3 ข้อ: Emergency Stop หยุด Oil Pump, วาล์ว Manual ดับเองเมื่อ PV ถึง SV และช่อง PV แสดง ##### เมื่อสายขาด เอาติ๊กออกเพื่อดูพฤติกรรมตามโปรแกรม PLC ล้วน</p>
+<p class="mut">ส่วนที่ยังเป็นแบบจำลอง: การขึ้นลงของอุณหภูมิตามการเปิดวาล์ว อุณหภูมิของ TC Hot และ OT การเคลื่อนที่ของ Hood และพัลส์ของสายพาน FB41 (PID) จำลองเป็น PI ด้วยค่า Gain และ TI จาก DB41 และ DB42</p></section>
+</div>
+</main>
+<script src="data.js"></script>
+<script>
+(function(){
+const D=window.HMI, stage=document.getElementById('stage'), wrap=document.getElementById('wrap'), ov=document.getElementById('ov');
+const $=id=>document.getElementById(id);
+/* ---------- tag store ---------- */
+const T={}; for(const n in D.tags){const ty=D.tags[n][1];T[n]=ty==='String'?'':0}
+/* start values taken from the offline data blocks of the PLC project (DB41, DB42, DB300, DB301, DB1009, DB1052) */
+Object.assign(T,{'IDB_PID-TempInfeed.SP_INT':183,'IDB_PID-TempDischarge.SP_INT':183,'IDB_PID-TempInfeed.PV_IN':28,'IDB_PID-TempDischarge.PV_IN':28,
+'IDB_PID-TempInfeed.GAIN':2,'IDB_PID-TempDischarge.GAIN':2,'IDB_PID-TempInfeed.TI':20,'IDB_PID-TempDischarge.TI':20,'IDB_PID-TempInfeed.TD':10,'IDB_PID-TempDischarge.TD':10,'Z_HI_LIM_TEMP':218,'Z_HI_LIM_DIS':218,
+'DB_Temp.TC_HOT1.HI_LIMIT_SET':80,'DB_Temp.TC_HOT2.HI_LIMIT_SET':80,'DB_Temp.TC_OT1.HI_LIMIT_SET':80,'DB_Temp.TC_HOT1.DLY_LIMIT':5,'DB_Temp.TC_HOT2.DLY_LIMIT':5,'DB_Temp.TC_OT1.DLY_LIMIT':5,
+'DB_Temp.TC_INFEED.COMPENSATE':12,'DB_Temp.TC_DISCHARGE.COMPENSATE':10,'DB_Speed-Count.ConveyorLenght':24,'DB_Speed-Count.ConveyorCount':205,
+'Z_Recipe_Temp_HI_C':188,'Z_Recipe_Temp_LOW_C':180,'Z_Recipe_Dis_Hi_C':188,'Z_Recipe_Dis_Low_C':180,'Z_rECIPE_ID':9,'Z_rECIPE_load_ID':9,'Z_Recipe_Btn_SEL':1,'Z_Recipe_Btn_Load_PLC_Parameter':1});
+const recipes=[]; for(let i=1;i<=50;i++)recipes[i]=[0,0,0,0,0,0,' '];
+recipes[9]=[183,188,180,183,188,180,'MCPT'];
+/* ---------- users / auth (simulated) ---------- */
+const USERS={operator:{pw:'1234',lv:[2],grp:'Operator'},eng:{pw:'eng',lv:[2,3],grp:'Operator (3)'},admin:{pw:'admin',lv:[0,2,3],grp:'Administrators'}};
+const LV={0:'A',2:'B',3:'C'}; let user=null;
+function setUser(u){user=u;$('who').textContent=u?u+' ('+USERS[u].grp+')':'ยังไม่ได้ Login';render()}
+$('logout').onclick=()=>setUser(null);
+function allowed(a){return a==null||(user&&USERS[user].lv.includes(a))}
+/* ---------- dialogs ---------- */
+function dialog(html){ov.innerHTML='<div class="dlg" role="dialog" aria-modal="true">'+html+'</div>';ov.style.display='flex';const i=ov.querySelector('input');if(i)i.focus();return ov.firstChild}
+function closeDlg(){ov.style.display='none';ov.innerHTML=''}
+function login(need,then){
+  const d=dialog('<h3>Login</h3><div>ต้องมีสิทธิ์ '+LV[need]+'</div><label for="lu">User</label><input id="lu" autocomplete="off"><label for="lp">Password</label><input id="lp" type="password"><div class="err" id="le"></div><div class="row"><button type="button" id="lc">Cancel</button><button type="button" id="lo">OK</button></div>');
+  const ok=()=>{const u=d.querySelector('#lu').value.trim().toLowerCase(),p=d.querySelector('#lp').value;
+    if(!USERS[u]||USERS[u].pw!==p){d.querySelector('#le').textContent='ชื่อหรือรหัสผ่านไม่ถูกต้อง';return}
+    if(!USERS[u].lv.includes(need)){d.querySelector('#le').textContent='ผู้ใช้นี้ไม่มีสิทธิ์ '+LV[need];return}
+    closeDlg();setUser(u);then&&then()};
+  d.querySelector('#lo').onclick=ok;d.querySelector('#lc').onclick=closeDlg;d.onkeydown=e=>{if(e.key==='Enter')ok();if(e.key==='Escape')closeDlg()}}
+function message(t){const d=dialog('<h3>'+t+'</h3><div class="row"><button type="button" id="mo">OK</button></div>');d.querySelector('#mo').onclick=closeDlg;d.querySelector('#mo').focus()}
+function numpad(o){
+  const ty=(D.tags[o.tag]||[])[1],str=ty==='String',mx=D.lims[o.tag];
+  const d=dialog('<h3>ป้อนค่า</h3><div style="font-size:12px">'+o.tag+(mx?'<br>ค่าสูงสุด '+fmt(T[mx],'Real')+' ('+mx+')':'')+'</div><label for="nv">ค่าใหม่</label><input id="nv" '+(str?'maxlength="10"':'inputmode="decimal"')+' value="'+String(T[o.tag]).replace(/"/g,'&quot;')+'"><div class="err" id="ne"></div><div class="row"><button type="button" id="nc">Cancel</button><button type="button" id="no">Enter</button></div>');
+  const inp=d.querySelector('#nv');inp.select();
+  const ok=()=>{let v=inp.value;if(!str){v=parseFloat(v);if(isNaN(v)){d.querySelector('#ne').textContent='ต้องเป็นตัวเลข';return}
+      if(mx&&v>T[mx]){d.querySelector('#ne').textContent='เกินขีดจำกัด '+fmt(T[mx],'Real');return}if(ty==='Int')v=Math.round(v)}
+    T[o.tag]=v;closeDlg();run(o.ops,'input');render()};
+  d.querySelector('#no').onclick=ok;d.querySelector('#nc').onclick=closeDlg;d.onkeydown=e=>{if(e.key==='Enter')ok();if(e.key==='Escape')closeDlg()}}
+/* ---------- functions ---------- */
+let cur='00_StartScreen',hist=[];const PULSE={},IN={};
+function go(n){if(n===cur)return;hist.push(cur);if(hist.length>20)hist.shift();cur=n;build()}
+function run(ops,ev){for(const p of ops){if(p.ev!==ev)continue;
+  if(p.op==='set'){T[p.arg]=1;PULSE[p.arg]=1}else if(p.op==='reset')T[p.arg]=0;else if(p.op==='inv')T[p.arg]=T[p.arg]?0:1;
+  else if(p.op==='screen')go(p.arg);else if(p.op==='back'){if(hist.length){cur=hist.pop();build()}}
+  else if(p.op==='cpl')message('จอจริงจะปิด Runtime และเปิด Control Panel ของ Windows CE')}}
+function bad(n){return $('x_custom').checked&&(((n==='IDB_PID-TempInfeed.PV_IN'||n==='DB_Temp.TC_INFEED.VALUE')&&T['DB_Temp.TC_INFEED.ERROR'])||((n==='IDB_PID-TempDischarge.PV_IN'||n==='DB_Temp.TC_DISCHARGE.VALUE')&&T['DB_Temp.TC_DISCHARGE.ERROR']))}
+const GRP={op:['Operator',[2],'B'],eng:['Operator (3)',[2,3],'B, C'],adm:['Administrators',[0,2,3],'A, B, C']};
+function addUser(){if(!allowed(0)){login(0,addUser);return}
+  const d=dialog('<h3>เพิ่มผู้ใช้</h3><label for="au">User</label><input id="au" maxlength="20" autocomplete="off"><label for="ap">Password</label><input id="ap" maxlength="20" autocomplete="off"><label for="ag">Group</label><select id="ag" style="font:inherit;width:100%;padding:6px"><option value="op">Operator (สิทธิ์ B)</option><option value="eng">Operator กลุ่ม 3 (สิทธิ์ B, C)</option><option value="adm">Administrators (สิทธิ์ A, B, C)</option></select><label for="at">Logoff time (นาที)</label><input id="at" inputmode="numeric" value="5"><div class="err" id="ae"></div><div class="row"><button type="button" id="ac">Cancel</button><button type="button" id="ao">OK</button></div>');
+  const q=i=>d.querySelector(i),ok=()=>{const u=q('#au').value.trim().toLowerCase(),p=q('#ap').value,g=GRP[q('#ag').value],t=parseInt(q('#at').value,10);
+    if(!/^[a-z0-9_]{1,20}$/.test(u)){q('#ae').textContent='ชื่อใช้ได้เฉพาะ a-z, 0-9 และ _';return}
+    if(USERS[u]){q('#ae').textContent='มีชื่อผู้ใช้นี้แล้ว';return}
+    if(!/^[\x21-\x7e]{3,20}$/.test(p)||/[<>&"']/.test(p)){q('#ae').textContent='รหัสผ่านต้องยาว 3 ถึง 20 ตัว ไม่มีช่องว่างหรือ < > & " \'';return}
+    if(!(t>=0&&t<=60)){q('#ae').textContent='Logoff time ต้องอยู่ระหว่าง 0 ถึง 60 นาที';return}
+    USERS[u]={pw:p,lv:g[1],grp:g[0],t:t};
+    const tr=document.createElement('tr');tr.innerHTML='<td><code>'+u+'</code></td><td><code>'+p+'</code></td><td>'+g[2]+' (เพิ่มในหน้า USER)</td>';document.querySelector('.bench table tbody').appendChild(tr);
+    closeDlg();render()};
+  q('#ao').onclick=ok;q('#ac').onclick=closeDlg;d.onkeydown=e=>{if(e.key==='Enter')ok();if(e.key==='Escape')closeDlg()}}
+function needAuth(ops){for(const p of ops)if(p.auth!=null&&!allowed(p.auth))return p.auth;return null}
+function fmt(v,ty){if(ty==='String')return v;if(ty==='Int'||ty==='Word')return String(Math.round(v));if(ty==='Bool')return v?'1':'0';return (Math.round(v*10)/10).toFixed(1)}
+/* ---------- rendering ---------- */
+let dyn=[];
+function box(o,cls){const e=document.createElement('div');e.className='o '+(cls||'');const r=o.r;e.style.cssText='left:'+r[0]+'px;top:'+r[1]+'px;width:'+(r[2]-r[0])+'px;height:'+(r[3]-r[1])+'px;';return e}
+function font(e,o){e.style.fontSize=o.f[0]+'px';e.style.fontWeight=o.f[1]?700:400}
+function applyAn(e,o,useBack){let fore=o.c,back=o.bgc,fl=0;
+  for(const a of o.an||[]){let en=a.d;const v=Number(T[a.tag])||0;for(const r of a.r)if(v>=r[0]&&v<=r[1])en=r[2];
+    if(en[0]!==a.d[0])fore=en[0];if(useBack)back=en[1];fl=en[2]||fl}
+  if(fore)e.style.color=fore;if(useBack&&back)e.style.background=back;e.classList.toggle('fl',!!fl)}
+function build(){stage.innerHTML='';dyn=[];const s=D.screens[cur];stage.style.background=s.bg;
+  for(const o of s.o){let e;
+    if(o.k==='rect'){e=box(o);e.style.background=o.fill;e.style.border='1px solid '+o.bd}
+    else if(o.k==='circle'){e=box(o);e.style.borderRadius='50%';e.style.border='1px solid '+o.bd;o.bgc=o.fill;e.style.background=o.fill;if(o.an.length)dyn.push(()=>applyAn(e,o,true))}
+    else if(o.k==='line'){e=box(o);e.style.height=Math.max(1,o.r[3]-o.r[1])+'px';e.style.width=Math.max(1,o.r[2]-o.r[0])+'px';e.style.background=o.c}
+    else if(o.k==='graphic'){e=document.createElement('img');e.className='o';e.alt='';e.draggable=false;e.src='pics/pic'+String(o.pic).padStart(2,'0')+'.png';e.style.cssText='left:'+o.r[0]+'px;top:'+o.r[1]+'px;width:'+(o.r[2]-o.r[0])+'px;height:'+(o.r[3]-o.r[1])+'px;'}
+    else if(o.k==='text'||o.k==='datetime'){e=box(o,'tx');font(e,o);e.style.color=o.c;e.style.padding='3px';
+      e.style.justifyContent=['flex-start','center','flex-end'][o.h];e.style.alignItems=['flex-start','center','flex-end'][o.v];e.style.textAlign=['left','center','right'][o.h];
+      if(o.bg){e.style.background=o.bg;o.bgc=o.bg}if(o.bev)e.style.border='2px solid',e.style.borderColor='#6b696b #e7e3e7 #e7e3e7 #6b696b',e.style.padding='0';
+      if(o.k==='text'){e.textContent=o.t;if(o.an.length)dyn.push(()=>applyAn(e,o,!!o.bg))}
+      else{e.style.fontSize=Math.min(o.f[0],22)+'px';dyn.push(()=>{e.textContent=new Date().toLocaleString('en-US')})}}
+    else if(o.k==='button'){e=box(o,'btn'+(o.dark?' dark':''));font(e,o);e.style.color=o.c;if(!o.dark){e.style.background=o.bg;o.bgc=o.bg}e.textContent=o.t;e.setAttribute('role','button');
+      if(o.an.length)dyn.push(()=>applyAn(e,o,true));
+      let down=false;
+      e.addEventListener('pointerdown',ev=>{ev.preventDefault();const a=needAuth(o.ops);if(a!=null){login(a);return}down=true;e.classList.add('dn');try{e.setPointerCapture(ev.pointerId)}catch(x){}run(o.ops,'press');render()});
+      const up=()=>{if(!down)return;down=false;e.classList.remove('dn');run(o.ops,'release');render()};
+      e.addEventListener('pointerup',up);e.addEventListener('pointercancel',up)}
+    else if(o.k==='iofield'){e=box(o,'io'+(o.inp?' inp':''));font(e,o);e.style.fontSize=Math.min(o.f[0],Math.max(11,(o.r[3]-o.r[1])-10))+'px';e.style.color=o.c;e.style.background=o.bg;o.bgc=o.bg;
+      const ty=(D.tags[o.tag]||[])[1];dyn.push(()=>{e.textContent=bad(o.tag)?'#####':fmt(T[o.tag],ty)});
+      if(o.inp)e.addEventListener('click',()=>{if(!allowed(o.auth)){login(o.auth,()=>numpad(o));return}numpad(o)})}
+    else if(o.k==='symio'){e=document.createElement('select');e.className='o io';e.style.cssText='left:'+o.r[0]+'px;top:'+o.r[1]+'px;width:'+(o.r[2]-o.r[0])+'px;height:'+(o.r[3]-o.r[1])+'px;font-size:18px;color:#000;';
+      e.setAttribute('aria-label',o.tag);for(let i=1;i<=50;i++){const op=document.createElement('option');op.value=i;op.textContent=i;e.appendChild(op)}
+      o.bgc='#ffffff';dyn.push(()=>{if(document.activeElement!==e)e.value=T[o.tag];applyAn(e,{an:o.an,bgc:'#ffffff'},true)});
+      e.addEventListener('change',()=>{T[o.tag]=+e.value;run(o.ops,'input');render()})}
+    else if(o.k==='ocx'){e=buildOcx(o)}
+    if(e)stage.appendChild(e)}
+  render()}
+function buildOcx(o){const h=o.r[3]-o.r[1];let e;
+  if(o.sub==='alarm'&&h<60){e=box(o,'aline');dyn.push(()=>{const a=alog.filter(x=>x.act).slice(-1)[0];e.innerHTML=a?'<b>'+a.no+'</b><span>'+a.time+'</span><span>'+a.st+'</span><span>'+D.alarms[a.no]+'</span>':'<span style="color:#888">ไม่มี Alarm</span>'})}
+  else if(o.sub==='alarm'){e=box(o,'ocx');e.style.overflow='hidden';const inner=document.createElement('div');inner.style.cssText='position:absolute;inset:0 0 48px 0;overflow:auto';e.appendChild(inner);
+    const bar=document.createElement('div');bar.className='abar';bar.innerHTML='<button type="button">Acknowledge</button>';e.appendChild(bar);
+    bar.firstChild.onclick=()=>{alog.forEach(a=>{if(!a.ack){a.ack=true;a.st=a.act?'(C)A':'(C)DA'}});alog=alog.filter(a=>a.act);render()};
+    dyn.push(()=>{inner.innerHTML='<table><thead><tr><th>No.</th><th>Time</th><th>Date</th><th>Status</th><th style="width:60%">Text</th></tr></thead><tbody>'+alog.slice().reverse().map(a=>'<tr><td>'+a.no+'</td><td>'+a.time+'</td><td>'+a.date+'</td><td>'+a.st+'</td><td>'+D.alarms[a.no]+'</td></tr>').join('')+'</tbody></table>'})}
+  else if(o.sub==='trend'){e=box(o,'ocx');e.style.overflow='hidden';const w=o.r[2]-o.r[0],hh=o.r[3]-o.r[1];const c=document.createElement('canvas');c.width=w;c.height=hh;e.appendChild(c);dyn.push(()=>drawTrend(c,o))}
+  else if(o.sub==='user'){e=box(o,'ocx');e.addEventListener('click',ev=>{if(ev.target.closest('[data-new]'))addUser()});
+    dyn.push(()=>{const sig=Object.keys(USERS).join()+'|'+user;if(e.dataset.sig===sig)return;e.dataset.sig=sig;
+      e.innerHTML='<table><thead><tr><th>User</th><th>Password</th><th>Group</th><th>Logoff time</th></tr></thead><tbody>'+Object.keys(USERS).map(u=>'<tr><td>'+u+(u===user?' ●':'')+'</td><td>********</td><td>'+USERS[u].grp+'</td><td>'+(USERS[u].t||5)+'</td></tr>').join('')+'<tr data-new style="cursor:pointer;color:#00c"><td>&lt;New user&gt;</td><td></td><td></td><td></td></tr></tbody></table><div style="padding:10px;color:#666">แตะ &lt;New user&gt; เพื่อเพิ่มผู้ใช้ (ต้องมีสิทธิ์ A) รายชื่อเป็นแบบจำลองและหายเมื่อปิดหน้า</div>'})}
+  return e}
+const COL=['#840084','#0000ff','#319a63'];const hist_={};
+function drawTrend(c,o){const g=c.getContext('2d'),W=c.width,H=c.height,L=60,Tp=16,R=W-24,B=H-110;g.clearRect(0,0,W,H);g.fillStyle='#f7f7f7';g.fillRect(L,Tp,R-L,B-Tp);
+  g.strokeStyle='#d9d9d9';g.fillStyle='#000';g.font='12px Tahoma,Arial';g.textAlign='right';
+  for(let i=0;i<=10;i++){const y=B-(B-Tp)*i/10;g.beginPath();g.moveTo(L,y);g.lineTo(R,y);g.stroke();if(i%2===0)g.fillText(String(i*30),L-6,y+4);const x=L+(R-L)*i/10;g.beginPath();g.moveTo(x,Tp);g.lineTo(x,B);g.stroke()}
+  g.strokeStyle='#6b696b';g.strokeRect(L,Tp,R-L,B-Tp);g.textAlign='left';
+  o.curves.forEach((cv,i)=>{const a=hist_[cv[1]]||[];g.strokeStyle=COL[i%3];g.lineWidth=2;g.beginPath();const n=300;
+    a.forEach((v,k)=>{const x=R-(a.length-1-k)*(R-L)/n,y=B-(B-Tp)*Math.max(0,Math.min(300,v))/300;k?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();
+    const y=B+26+22*i;g.fillStyle=COL[i%3];g.fillRect(L,y-5,28,3);g.fillStyle='#000';g.font='13px Tahoma,Arial';g.fillText(cv[0],L+36,y);g.fillText(cv[1],L+220,y);g.fillText(fmt(T[cv[1]],'Real'),L+640,y)});g.lineWidth=1}
+function render(){for(const f of dyn)f()}
+/* ---------- alarms ---------- */
+let alog=[];const act={};
+function alarm(no,on){on=!!on;if(!!act[no]===on)return;act[no]=on;const d=new Date();
+  if(on)alog.push({no,act:true,ack:false,st:'(C)',time:d.toLocaleTimeString('en-GB'),date:d.toLocaleDateString('en-GB')});
+  else{alog.forEach(a=>{if(a.no===no&&a.act){a.act=false;a.st=a.ack?'(C)DA':'(C)D'}});alog=alog.filter(a=>a.act||!a.ack)}
+  if(alog.length>200)alog.shift()}
+/* ---------- PLC scan, translated from the STEP 7 project Fryer_1 (OB1 + OB35) ---------- */
+const P={tm:{},e:{},iIn:0,iDis:0,tIn:28,tDis:28,hood:0,clk:0,p0:0,sec:0,Q:{},M:{},prevMan:[0,0]};
+const X=(id)=>$(id).checked?1:0;
+function st(n){const v=T[n]||PULSE[n];PULSE[n]=0;return v?1:0}
+function ton(k,c,sec,dt){if(!c){P.tm[k]=0;return 0}P.tm[k]=(P.tm[k]||0)+dt;return P.tm[k]>=sec?1:0}
+function fp(k,c){const r=c&&!P.e[k];P.e[k]=c?1:0;return r?1:0}
+function fc100(raw,comp){const err=(raw>=32767||raw<-2100)?1:0;return [err?0:raw/10+comp,err]}
+function pid(k,pre,err,pv,dt){const man=err||!T.HeatControl;let lmn=0;
+  if(man)P['i'+k]=0;else{const er=T[pre+'SP_INT']-pv,kp=T[pre+'GAIN'],ti=Math.max(.1,T[pre+'TI']);
+    P['i'+k]=Math.max(-100,Math.min(100,P['i'+k]+kp*er*dt/ti));lmn=Math.max(0,Math.min(100,kp*er+P['i'+k]))}
+  T[pre+'PV_IN']=pv;T[pre+'LMN']=lmn;return lmn*276.48}
+function plc(dt){
+  const custom=X('x_custom'),I00=X('i_estop'),I01=P.rst?1:0,I07=X('i_lowoil')?0:1,I11=X('i_ventf')?0:1,I14=X('i_lvlf')?0:1,I15=X('i_hioil'),I16=1,
+    I20=X('i_fire'),I21=X('i_co2'),I22=X('i_co2p'),I25=X('i_oilf')?0:1,I36=0,I37=X('i_24v')?0:1,I26=P.up?1:0,I27=P.dn?1:0,
+    I02=P.hood<1?1:0,I03=P.hood>0?1:0,I06=0,Q=P.Q,M=P.M;
+  /* FC2 conveyors */
+  T.MainConvStart=((st('DB_Conveyor.MainConvStart')||T.MainConvStart)&&!I00)?1:0;Q['1.0']=T.MainConvStart;
+  T.SedimentStart=((st('DB_Conveyor.SedimentConvStart')||T.SedimentStart)&&!I00)?1:0;Q['1.1']=T.SedimentStart;
+  /* FC5 hood, driven by the panel push buttons I2.6 / I2.7 */
+  T.HUR=I02;T.HDR=I03;T.UPST=(!I02&&I03&&!I06)?1:0;M['8.2']=(!I03&&I02&&I06)?1:0;T.UPSTS=(T.UPST||I26)?1:0;T.DownSTS=(M['8.2']||I27)?1:0;
+  const m72=(I26&&!I27)?1:0,m74=(I27&&!I26)?1:0,mv=m72||m74;T['DB_HOOD.HoodMove']=ton('T1',mv,1.5,dt);Q['0.7']=(mv&&!T['DB_HOOD.HoodMove'])?1:0;
+  T.HHR=I06;T.CIP=(T.CIPPush||T.CIP)?1:0;
+  Q['1.2']=((T['DB_HOOD.HoodMove']&&m72&&!m74&&I02&&(I06||!T.ROR))||(T.CIP&&T['DB_HOOD.HoodMove']&&I06&&I02))?1:0;
+  Q['1.3']=(T['DB_HOOD.HoodMove']&&m74&&!m72&&I03)?1:0;T.HOOD_RI=Q['1.2'];T.HOOD_LO=Q['1.3'];
+  P.hood=Math.max(0,Math.min(1,P.hood+(Q['1.2']-Q['1.3'])*dt/8));
+  /* FC6 vent fan */
+  T.SteamVentFan=((st('DB_Vent_FAN.VentFanStart')||T.SteamVentFan)&&!I00&&I11)?1:0;Q['1.5']=T.SteamVentFan;
+  /* FC9 high-temperature channels and heat control */
+  const raw=k=>X('w_'+k)?32767:Math.round(P['s_'+k]*10);
+  P.s_hot1=30+(P.tIn-28)*.04+(X('o_hot1')?70:0);P.s_hot2=30+(P.tDis-28)*.04;P.s_ot1=30+(P.tIn+P.tDis-56)*.02+(X('o_ot1')?70:0);P.s_in=P.tIn;P.s_dis=P.tDis;
+  for(const [n,k] of [['HOT1','hot1'],['HOT2','hot2'],['OT1','ot1']]){const r=fc100(raw(k),T['DB_Temp.TC_'+n+'.COMPENSATE']);T['DB_Temp.TC_'+n+'.VALUE']=r[0];T['DB_Temp.TC_'+n+'.ERROR']=r[1]}
+  const hi=(n,t,rst)=>{const b='DB_Temp.TC_'+n+'.';if(ton(t,T[b+'VALUE']>=T[b+'HI_LIMIT_SET'],T[b+'DLY_LIMIT'],dt))T[b+'HI_LIMIT']=1;if(rst)T[b+'HI_LIMIT']=0};
+  hi('HOT1','T10',st('DB_Temp.TC_HOT1.RESET_LIMIT'));hi('HOT2','T11',st('DB_Temp.TC_HOT2.RESET_LIMIT'));
+  T.ROR=T['DB_Temp.TC_HOT1.HI_LIMIT']?1:0;
+  M['10.1']=(!T['DB_Temp.TC_HOT1.HI_LIMIT']&&!T['DB_Temp.TC_HOT2.HI_LIMIT']&&(!M['10.2']||M['10.1']))?1:0;Q['1.4']=M['10.1'];
+  hi('OT1','T12',(st('DB_Temp.TC_OT1.RESET_LIMIT')||I36||I01)?1:0);const ot=T['DB_Temp.TC_OT1.HI_LIMIT']?1:0;
+  M['10.2']=(T.SteamVentFan&&!ot&&I07)?1:0;
+  T.HC=(st('HeatControlOnPB')||T.HC)?1:0;
+  T.HeatControl=(T.SteamVentFan&&M['10.2']&&!ot&&!I03&&T.HC)?1:0;
+  /* FC12 conveyor pulses, speed and travel time */
+  const pulses=Q['1.0']?3.57*dt:0;P.p0+=pulses;P.sec+=dt;
+  if(P.sec>=30){P.p30=P.p0;P.p0=0;P.sec=0}
+  if(fp('rp',st('DB_Speed-Count.ResetPulse')))T['DB_Speed-Count.ConveyorCount']=0;
+  if(fp('pc',st('DB_Speed-Count.PushForCount1'))){T['DB_Speed-Count.ConveyorCountbox']=T['DB_Speed-Count.ConveyorCountbox']?0:1}
+  if(T['DB_Speed-Count.ConveyorCountbox']===1)T['DB_Speed-Count.ConveyorCount']+=pulses;
+  const len=T['DB_Speed-Count.ConveyorLenght'],cnt=T['DB_Speed-Count.ConveyorCount'];
+  let sp2=cnt>0?len*(P.p30||0)/cnt:0,tt=sp2>0?len/sp2:0;if(!Q['1.0']){sp2=0;tt=0}
+  T['DB_Speed-Count.Speed2']=sp2;T['DB_Speed-Count.TimeTravel']=tt;T.TravTimeSec=tt*30;T.ConvSpeedMN=T.TravTimeSec>0?len/T.TravTimeSec*60:0;
+  /* FC7 */
+  M['1.5']=(T.ROR||ot||I20||I21)?1:0;
+  /* FC8 level pump */
+  M['12.0']=(T.LevelPumpMode&&I15)?1:0;
+  const q16=(T.LevelPumpMode&&I14&&!I03&&!M['12.0']&&I16&&!Q['1.7'])?1:0;Q['1.7']=(T.LevelPumpMode&&I14&&M['12.0']&&!q16)?1:0;Q['1.6']=q16;
+  T.LEVEL_P_FW=Q['1.6'];T.LEVEL_P_RV=Q['1.7'];T.LOW_OIL=I07;T.HI_OIL=I15;T.CO2_Tru=I21;
+  /* FC4 oil pump (the PLC has no emergency-stop term here) */
+  T.OilPump=(st('BD_Oil-Pump.OilPumpStart')||T.OilPump)?1:0;if(custom&&I00)T.OilPump=0;Q['2.0']=T.OilPump;
+  /* FC101 manual valve outputs, only while heat control is off */
+  const man=(pb,m,v,i)=>{T[m]=((st(pb)||T[m])&&!T.HeatControl)?1:0;if(P.prevMan[i]&&!T[m])T[v]=0;P.prevMan[i]=T[m];return T[m]?Math.max(0,Math.min(100,T[v]))*276.48:null};
+  const mIn=man('InfeedManPB','InfeedMan','InfeedValve',0),mDis=man('DischargePB','DischargeMan','DisValve',1);
+  /* OB35 PID loops (FB41 CONT_C with DB41 / DB42) */
+  let r=fc100(raw('in'),T['DB_Temp.TC_INFEED.COMPENSATE']);T['DB_Temp.TC_INFEED.VALUE']=r[0];T['DB_Temp.TC_INFEED.ERROR']=r[1];
+  let pq256=pid('In','IDB_PID-TempInfeed.',r[1],r[0],dt);
+  r=fc100(raw('dis'),T['DB_Temp.TC_DISCHARGE.COMPENSATE']);T['DB_Temp.TC_DISCHARGE.VALUE']=r[0];T['DB_Temp.TC_DISCHARGE.ERROR']=r[1];
+  let pq258=pid('Dis','IDB_PID-TempDischarge.',r[1],r[0],dt);
+  if(mIn!==null)pq256=mIn;if(mDis!==null)pq258=mDis;P.pq=[pq256,pq258];
+  /* process: valve opening heats the oil */
+  P.tIn+=((25+pq256/276.48*2.2)-P.tIn)*dt/45;P.tDis+=((25+pq258/276.48*2.2)-P.tDis)*dt/45;
+  /* condition added on request, not in the PLC: manual valve drops out at setpoint */
+  if(custom){if(T.InfeedMan&&T['IDB_PID-TempInfeed.PV_IN']>=T['IDB_PID-TempInfeed.SP_INT'])T.InfeedMan=0;if(T.DischargeMan&&T['IDB_PID-TempDischarge.PV_IN']>=T['IDB_PID-TempDischarge.SP_INT'])T.DischargeMan=0}
+  /* FC400 recipes (DB300) */
+  const id=Math.max(1,Math.min(50,T.Z_rECIPE_ID||1)),E=['Z_Recipe_SEL_Temp','Z_Recipe_SEL_Temp_HI','Z_Recipe_SEL_Temp_LOW','Z_Recipe_sel_HUM','Z_Recipe_SEL_HUM_HI','Z_Recipe_SEL_HUM_LOW'];
+  if(st('Z_Recipe_Btn_SAVE')){recipes[id]=E.map(n=>T[n]).concat([T.Z_Recipe_NAME]);T.Z_Recipe_Btn_SAVE=0}
+  if(T.Z_Recipe_Btn_SEL){E.forEach((n,i)=>T[n]=recipes[id][i]);T.Z_Recipe_NAME=recipes[id][6];T.Z_Recipe_Btn_SEL=0}
+  const auto=(bit,sp,h,l)=>{if(!T[bit])return;if(T[sp]>0)T[h]=T[sp]+5;if(T[sp]>5)T[l]=T[sp]-3;if(T[sp]<5)T[l]=0;PULSE.Z_Recipe_Btn_SAVE=1;T[bit]=0};
+  auto('Z_Recipe_Btn_Parameter_hUM','Z_Recipe_sel_HUM','Z_Recipe_SEL_HUM_HI','Z_Recipe_SEL_HUM_LOW');auto('Z_Recipe_Btn_Parameter_tmp','Z_Recipe_SEL_Temp','Z_Recipe_SEL_Temp_HI','Z_Recipe_SEL_Temp_LOW');
+  if(T.Z_Recipe_Btn_Load_PLC_Parameter){P.load=recipes[Math.max(1,Math.min(50,T.Z_rECIPE_load_ID||1))].slice();T.Z_Recipe_Infeed_Set_Hi=P.load[1];T.Z_Recipe_Infeed_Set_Low=P.load[2];T.Z_Recipe_Name_Load_PLC=P.load[6];T.Z_Recipe_Btn_Load_PLC_Parameter=0}
+  if(st('Z_Recipe_Btn_Load_PLC')&&P.load){T['IDB_PID-TempInfeed.SP_INT']=P.load[0];T.Z_Recipe_Temp_HI_C=P.load[1];T.Z_Recipe_Temp_LOW_C=P.load[2];T['IDB_PID-TempDischarge.SP_INT']=P.load[3];T.Z_Recipe_Dis_Hi_C=P.load[4];T.Z_Recipe_Dis_Low_C=P.load[5];T.Z_Recipe_Btn_Load_PLC=0}
+  /* FC400 setpoint band alarms: 5 s delay, 1 degree hysteresis */
+  const pvi=T['IDB_PID-TempInfeed.PV_IN'],pvd=T['IDB_PID-TempDischarge.PV_IN'];
+  const band=(bit,t,pv,lim,over)=>{const c=over?pv>T[lim]:pv<T[lim],hold=T[bit]&&(over?pv>P['h'+bit]:pv<P['h'+bit]);T[bit]=(ton(t,c,5,dt)||hold)?1:0;P['h'+bit]=T[lim]+(over?-1:1)};
+  band('Z_M180.0','T14',pvi,'Z_Recipe_Temp_HI_C',1);band('Z_M180.1','T15',pvi,'Z_Recipe_Temp_LOW_C',0);band('Z_M180.2','T16',pvd,'Z_Recipe_Dis_Hi_C',1);band('Z_M180.3','T17',pvd,'Z_Recipe_Dis_Low_C',0);
+  const any=(T['Z_M180.0']||T['Z_M180.1']||T['Z_M180.2']||T['Z_M180.3'])?1:0;P.clk+=dt;const fl=Math.floor(P.clk)%2;
+  T['Z_M180.4']=(any&&fl)?1:0;if(fp('buz',any))M['180.5']=1;if(T['AUD.BYPASS']||!any)M['180.5']=0;
+  /* FC11 alarm words MW20 / MW22 (status messages are gated by M0.1, which the program never sets) */
+  const al={8:T.ROR,10:ot,11:I20,12:I21,13:I22,16:T['DB_Temp.TC_HOT1.ERROR'],17:T['DB_Temp.TC_HOT2.ERROR'],18:T['DB_Temp.TC_OT1.ERROR'],21:!M['10.2'],23:T['DB_Temp.TC_INFEED.ERROR'],24:T['DB_Temp.TC_DISCHARGE.ERROR'],25:!I37,26:I00,27:!I14,28:!I11,29:!I25,
+    33:T['Z_M180.0'],34:T['Z_M180.1'],35:T['Z_M180.2'],36:T['Z_M180.3']};
+  let anyW=0,sel=0;for(const n in al){alarm(+n,al[n]);if(al[n]&&+n<33){anyW=1;if(+n!==25&&+n!==26&&+n!==11&&+n!==13)sel=1}}
+  /* FC3 tower light and buzzer */
+  Q['0.2']=(T.SteamVentFan&&M['10.2']&&!ot&&!I03&&T.HeatControl&&!anyW&&!T['Z_M180.4'])?1:0;
+  Q['0.0']=((M['1.5']||I00)&&(I00||I37))?1:0;Q['0.1']=((anyW||sel||T['Z_M180.4'])&&!Q['0.0'])?1:0;Q['0.3']=M['180.5']?1:0;
+  /* bench read-outs */
+  const lamp=(id,on)=>$(id).classList.toggle('on',!!on);lamp('l_r',Q['0.0']);lamp('l_y',Q['0.1']);lamp('l_g',Q['0.2']);lamp('l_b',Q['0.3']);lamp('l_h',Q['0.7']);
+  $('hoodpos').textContent=Math.round(P.hood*100)+'%';$('vout').textContent=(pq256/276.48).toFixed(0)+'% / '+(pq258/276.48).toFixed(0)+'%';
+  $('qlist').textContent=Object.keys(Q).filter(k=>Q[k]).sort().map(k=>'Q'+k).join(' ')||'ไม่มี';
+}
+let acc=0;
+setInterval(()=>{const k=+$('spd').value;plc(.2*k);acc+=.2*k;
+  if(acc>=2){acc=0;for(const n of ['IDB_PID-TempInfeed.PV_IN','IDB_PID-TempInfeed.LMN','IDB_PID-TempInfeed.SP_INT','IDB_PID-TempDischarge.PV_IN','IDB_PID-TempDischarge.LMN','IDB_PID-TempDischarge.SP_INT']){const a=hist_[n]||(hist_[n]=[]);a.push(T[n]);if(a.length>301)a.shift()}}
+  render()},200);
+for(const [id,k] of [['b_rst','rst'],['b_up','up'],['b_dn','dn']]){const e=$(id);e.addEventListener('pointerdown',()=>{P[k]=1});for(const ev of ['pointerup','pointerleave','pointercancel'])e.addEventListener(ev,()=>{P[k]=0})}
+/* ---------- scale stage to width ---------- */
+function fit(){
+  const mob=matchMedia('(orientation:landscape) and (max-height:560px)').matches;
+  document.documentElement.classList.toggle('mob',mob);
+  if(mob){const w=innerWidth,h=innerHeight,s=Math.min(w/1280,h/800);
+    stage.style.transform='translate('+Math.round((w-1280*s)/2)+'px,'+Math.round((h-800*s)/2)+'px) scale('+s+')';wrap.style.height=h+'px'}
+  else{const w=wrap.clientWidth,s=w/1280;stage.style.transform='scale('+s+')';wrap.style.height=Math.round(800*s)+'px'}}
+const rot=document.getElementById('rot');
+if(matchMedia('(orientation:portrait) and (max-width:700px)').matches)rot.classList.add('show');
+matchMedia('(orientation:landscape)').addEventListener('change',()=>{rot.classList.remove('show');setTimeout(fit,50)});
+document.getElementById('mbtn').onclick=()=>document.documentElement.classList.toggle('bo');
+document.getElementById('fsbtn').onclick=()=>{const d=document.documentElement;
+  if(document.fullscreenElement)document.exitFullscreen();else if(d.requestFullscreen){d.requestFullscreen().then(()=>{try{screen.orientation.lock('landscape')}catch(e){}}).catch(()=>{})}};
+if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+window.addEventListener('resize',fit);fit();build();
+})();
+</script>
+</body>
+</html>
