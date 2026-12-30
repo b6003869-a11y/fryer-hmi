@@ -1,5 +1,5 @@
-const CACHE='fryer-hmi-v1';
-const FILES=["./", "index.html", "data.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "pics/pic00.png", "pics/pic01.png", "pics/pic02.png", "pics/pic03.png", "pics/pic04.png", "pics/pic05.png", "pics/pic06.png", "pics/pic07.png", "pics/pic08.png", "pics/pic09.png", "pics/pic10.png", "pics/pic11.png", "pics/pic12.png", "pics/pic13.png", "pics/pic14.png", "pics/pic15.png", "pics/pic16.png", "pics/pic17.png", "pics/pic18.png", "pics/pic19.png", "pics/pic20.png", "pics/pic21.png", "pics/pic22.png"];
+const CACHE='fryer-hmi-v3';
+const FILES=["./", "index.html", "data.js", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "pic00.png", "pic01.png", "pic02.png", "pic03.png", "pic04.png", "pic05.png", "pic06.png", "pic07.png", "pic08.png", "pic09.png", "pic10.png", "pic11.png", "pic12.png", "pic13.png", "pic14.png", "pic15.png", "pic16.png", "pic17.png", "pic18.png", "pic19.png", "pic20.png", "pic21.png", "pic22.png"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{

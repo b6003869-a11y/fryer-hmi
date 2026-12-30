@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fryer HMI">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Simulation จอ HMI Fryer TP1200</title>
 <style>
 /* layout: HMI stage on top scaled to width, simulator bench below; steel neutrals, amber accent */
@@ -202,7 +202,7 @@ function build(){stage.innerHTML='';dyn=[];const s=D.screens[cur];stage.style.ba
     if(o.k==='rect'){e=box(o);e.style.background=o.fill;e.style.border='1px solid '+o.bd}
     else if(o.k==='circle'){e=box(o);e.style.borderRadius='50%';e.style.border='1px solid '+o.bd;o.bgc=o.fill;e.style.background=o.fill;if(o.an.length)dyn.push(()=>applyAn(e,o,true))}
     else if(o.k==='line'){e=box(o);e.style.height=Math.max(1,o.r[3]-o.r[1])+'px';e.style.width=Math.max(1,o.r[2]-o.r[0])+'px';e.style.background=o.c}
-    else if(o.k==='graphic'){e=document.createElement('img');e.className='o';e.alt='';e.draggable=false;e.src='pics/pic'+String(o.pic).padStart(2,'0')+'.png';e.style.cssText='left:'+o.r[0]+'px;top:'+o.r[1]+'px;width:'+(o.r[2]-o.r[0])+'px;height:'+(o.r[3]-o.r[1])+'px;'}
+    else if(o.k==='graphic'){e=document.createElement('img');e.className='o';e.alt='';e.draggable=false;e.src='pic'+String(o.pic).padStart(2,'0')+'.png';e.style.cssText='left:'+o.r[0]+'px;top:'+o.r[1]+'px;width:'+(o.r[2]-o.r[0])+'px;height:'+(o.r[3]-o.r[1])+'px;'}
     else if(o.k==='text'||o.k==='datetime'){e=box(o,'tx');font(e,o);e.style.color=o.c;e.style.padding='3px';
       e.style.justifyContent=['flex-start','center','flex-end'][o.h];e.style.alignItems=['flex-start','center','flex-end'][o.v];e.style.textAlign=['left','center','right'][o.h];
       if(o.bg){e.style.background=o.bg;o.bgc=o.bg}if(o.bev)e.style.border='2px solid',e.style.borderColor='#6b696b #e7e3e7 #e7e3e7 #6b696b',e.style.padding='0';
@@ -287,8 +287,10 @@ function plc(dt){
   M['10.1']=(!T['DB_Temp.TC_HOT1.HI_LIMIT']&&!T['DB_Temp.TC_HOT2.HI_LIMIT']&&(!M['10.2']||M['10.1']))?1:0;Q['1.4']=M['10.1'];
   hi('OT1','T12',(st('DB_Temp.TC_OT1.RESET_LIMIT')||I36||I01)?1:0);const ot=T['DB_Temp.TC_OT1.HI_LIMIT']?1:0;
   M['10.2']=(T.SteamVentFan&&!ot&&I07)?1:0;
-  T.HC=(st('HeatControlOnPB')||T.HC)?1:0;
-  T.HeatControl=(T.SteamVentFan&&M['10.2']&&!ot&&!I03&&T.HC)?1:0;
+  /* Heat Start is accepted only while the interlocks are OK, and is dropped when they fail (no auto-resume) */
+  const heatOk=(T.SteamVentFan&&M['10.2']&&!ot&&!I03)?1:0;
+  T.HC=(((st('HeatControlOnPB')&&heatOk)||T.HC)&&heatOk)?1:0;
+  T.HeatControl=T.HC;
   /* FC12 conveyor pulses, speed and travel time */
   const pulses=Q['1.0']?3.57*dt:0;P.p0+=pulses;P.sec+=dt;
   if(P.sec>=30){P.p30=P.p0;P.p0=0;P.sec=0}
